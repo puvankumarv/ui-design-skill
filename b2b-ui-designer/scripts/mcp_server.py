@@ -4,7 +4,8 @@
 Run:  python3 mcp_server.py
 
 Tools:
-  check_page        accessibility, modern-web, motion, B2B conversion and AI-slop checks on HTML (structured)
+  check_page        accessibility, modern-web, motion, B2B conversion and AI-slop checks on HTML, each with a fix (structured)
+  fix_page          apply the safe automatic fixes and return the fixed HTML, the changes and what still needs a person
   design_tokens     tokens for a style direction as CSS, JSON or Tailwind, with a contrast report
   contrast          WCAG contrast ratio and pass levels for two colours (structured)
   page_blueprint    section order with a default component and evidence for each (structured)
@@ -32,7 +33,7 @@ import check_page as cp  # noqa: E402
 import contrast as ct  # noqa: E402
 import tokens as tk  # noqa: E402
 
-VERSION = "0.2.0"  # kept equal to .claude-plugin/plugin.json by the tests
+VERSION = "0.3.0"  # kept equal to .claude-plugin/plugin.json by the tests
 MODERN = ["2026-07-28"]
 LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 META_VERSION = "io.modelcontextprotocol/protocolVersion"
@@ -60,8 +61,8 @@ CAPABILITIES = {
 }
 INSTRUCTIONS = (
     "Tools for designing B2B pages. Get the section order from page_blueprint, generate design tokens with "
-    "design_tokens, build the page, then run check_page until it has no errors and every warning is reviewed. "
-    "check_page also flags generic AI-slop patterns. Use contrast for quick colour checks. Design guidance "
+    "design_tokens, build the page, run fix_page for the safe automatic fixes, then check_page until it has no "
+    "errors and every warning is reviewed; each finding carries the exact fix. check_page also flags generic AI-slop patterns. Use contrast for quick colour checks. Design guidance "
     "(page modules, components, cards, styles, motion, accessibility, modern web, AI slop, copy) is in the "
     "references: resources b2b://skill/..., or list_references / read_reference."
 )
@@ -70,7 +71,9 @@ PAGES = list(bp.pages())
 DIRECTIONS = list(tk.DIRECTIONS)
 READ_ONLY = {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False}
 FINDINGS = {"type": "array", "items": {"type": "object", "properties": {
-    "rule": {"type": "string"}, "message": {"type": "string"}, "where": {"type": "string"}}}}
+    "rule": {"type": "string"}, "message": {"type": "string"}, "where": {"type": "string"},
+    "fix": {"type": "string", "description": "The concrete change to make: a snippet, a value or a rewrite."},
+    "autofix": {"type": "boolean", "description": "fix_page can apply this one automatically."}}}}
 
 TOOLS = [
     {
@@ -83,7 +86,8 @@ TOOLS = [
             "controls, timing), B2B structure and conversion (sections, primary CTA, proof before the ask, "
             "pricing units, forms) and generic AI-slop patterns (purple gradients, gradient text, default "
             "framework colours, emoji icons, buzzwords, unsourced stats, fake testimonials). Returns errors "
-            "(must fix), warnings (review) and ok. Mark sections with data-section and the primary CTA with "
+            "(must fix), warnings (review) and ok. Every finding carries a fix (the exact change, e.g. a passing colour "
+            "with the same hue or a CSS snippet) and autofix (whether fix_page can apply it). Mark sections with data-section and the primary CTA with "
             "data-cta=\"primary\" for the structure rules."
         ),
         "inputSchema": {"type": "object", "properties": {
@@ -92,6 +96,25 @@ TOOLS = [
             "ok": {"type": "boolean"}, "errors": FINDINGS, "warnings": FINDINGS,
             "sections": {"type": "array", "items": {"type": "string"}}, "summary": {"type": "object"}},
             "required": ["ok", "errors", "warnings"]},
+        "annotations": READ_ONLY,
+    },
+    {
+        "name": "fix_page",
+        "title": "Apply safe fixes to a page",
+        "description": (
+            "Apply only the fixes that can't change the design or meaning of a page: doctype, lang, charset and "
+            "viewport; lazy-loading below the fold and eager hero images; Google Fonts display=swap; defer on blocking "
+            "scripts; muted/playsinline on autoplay video; autocomplete on personal fields; 100vh to 100dvh; "
+            "color-scheme for dark themes; a prefers-reduced-motion block. Returns the fixed HTML, the list of changes "
+            "and a fresh check of what still needs a person (alt text, copy, colours, proof, structure)."
+        ),
+        "inputSchema": {"type": "object", "properties": {
+            "html": {"type": "string", "description": "The full HTML document."}}, "required": ["html"]},
+        "outputSchema": {"type": "object", "properties": {
+            "changes": {"type": "array", "items": {"type": "object", "properties": {
+                "rule": {"type": "string"}, "change": {"type": "string"}}}},
+            "after": {"type": "object", "description": "check_page result for the fixed HTML."}},
+            "required": ["changes", "after"]},
         "annotations": READ_ONLY,
     },
     {
@@ -255,6 +278,17 @@ def check_page(args):
     return structured(cp.check(html))
 
 
+def fix_page(args):
+    html = _str(args, "html")
+    if len(html) > MAX_HTML:
+        raise ToolError(f"html is larger than {MAX_HTML} characters")
+    fixed, changes, after = cp.fix_page(html)
+    summary = f"Applied {len(changes)} safe fix(es). " + (
+        "No errors left." if after["ok"] else f"{len(after['errors'])} error(s) and {len(after['warnings'])} warning(s) still need a person.")
+    return {"content": [{"type": "text", "text": fixed}, {"type": "text", "text": summary}],
+            "structuredContent": {"changes": changes, "after": after}}
+
+
 def design_tokens(args):
     direction = _str(args, "direction")
     fmt = args.get("format", "css")
@@ -310,6 +344,7 @@ def read_reference(args):
 
 HANDLERS = {
     "check_page": check_page,
+    "fix_page": fix_page,
     "design_tokens": design_tokens,
     "contrast": contrast,
     "page_blueprint": page_blueprint,
@@ -367,7 +402,7 @@ def prompts_get(params, modern):
             "3. Generate tokens with design_tokens (with my brand accent if I gave one).",
             "4. Build the page as one HTML file. Mark sections with data-section and the primary CTA with data-cta=\"primary\".",
             "5. Remove AI slop using the attached list. Never invent logos, quotes, numbers or certifications; use labelled placeholders.",
-            "6. Run check_page. Fix every error and review every warning.",
+            "6. Run fix_page for the safe automatic fixes, then check_page. Apply each remaining finding's fix; review every warning.",
             "7. Finish with the page plan, the page, the checker result and the list of placeholders I must replace.",
         ]
         msgs = [{"role": "user", "content": {"type": "text", "text": "\n".join(lines)}}]
@@ -383,7 +418,7 @@ def prompts_get(params, modern):
         how = ("Open the URL in a browser, record the section order, CTAs, proof and motion, and get the HTML if you can."
                if page.startswith(("http://", "https://")) else "The HTML is below.")
         msgs = [{"role": "user", "content": {"type": "text", "text": (
-            "Audit this B2B page. " + how + " Run check_page on the HTML. Report, in this order: accessibility "
+            "Audit this B2B page. " + how + " Run check_page on the HTML and use each finding's fix. Report, in this order: accessibility "
             "errors, modern-web and performance issues, AI-slop patterns, B2B structure and conversion issues "
             "(compare with page_blueprint for the page type), then style suggestions. For each finding say where it "
             "is, why it matters and the fix. End with the three changes that would help most.\n\n" + page)}},

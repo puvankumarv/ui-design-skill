@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import contrast as c  # noqa: E402
+import fixes as fx  # noqa: E402
 
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 SKIP_TEXT = {"script", "style", "template", "noscript", "svg"}
@@ -260,12 +261,14 @@ class Report:
     def __init__(self):
         self.errors, self.warnings, self._seen = [], [], set()
 
-    def add(self, level, rule, message, where=""):
+    def add(self, level, rule, message, where="", fix=None):
         key = (rule, message, where)
         if key in self._seen:
             return
         self._seen.add(key)
-        (self.errors if level == "error" else self.warnings).append({"rule": rule, "message": message, "where": where})
+        item = {"rule": rule, "message": message, "where": where,
+                "fix": fix if fix is not None else fx.suggestion(rule), "autofix": rule in fx.AUTO}
+        (self.errors if level == "error" else self.warnings).append(item)
 
 
 def load(path):
@@ -378,13 +381,18 @@ def check(html, base_dir=None):
             msg = "Form field has no label"
             if f.attrs.get("placeholder"):
                 msg += " (a placeholder is not a label)"
-            rep.add("error", "a11y-label", msg + ". [WCAG 3.3.2, 1.3.1]", f.describe())
+            label = f.attrs.get("placeholder") or f.attrs.get("name", "").replace("_", " ").capitalize() or "Field name"
+            fid = f.attrs.get("id") or f.attrs.get("name") or re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-") or "field"
+            rep.add("error", "a11y-label", msg + ". [WCAG 3.3.2, 1.3.1]", f.describe(),
+                    fix=f'Add a visible label: <label for="{fid}">{label}</label> and id="{fid}" on the field.')
     for btn in doc.find_all("button"):
         if not (btn.text(True) or btn.attrs.get("aria-label") or btn.attrs.get("aria-labelledby") or btn.attrs.get("title")):
             rep.add("error", "a11y-name", "Button has no accessible name; add text or aria-label. [WCAG 4.1.2]", btn.describe())
     for a in doc.find_all("a"):
         if "href" in a.attrs and not (a.text(True) or a.attrs.get("aria-label") or a.attrs.get("aria-labelledby") or a.attrs.get("title")):
-            rep.add("error", "a11y-name", "Link has no accessible name. [WCAG 2.4.4]", a.describe())
+            rep.add("error", "a11y-name", "Link has no accessible name. [WCAG 2.4.4]", a.describe(),
+                    fix='Add link text that names the destination, or aria-label="Pricing" on an icon-only link; '
+                        'for a linked image, put the destination in its alt text.')
 
     # contrast: rules that set both color and background
     def is_large(decls, vars_):
@@ -412,7 +420,7 @@ def check(html, base_dir=None):
             need = 3.0 if is_large(r.decls, vars_) else 4.5
             if ratio < need:
                 rep.add("error", "a11y-contrast", f"Text contrast {ratio:.2f}:1 is below {need}:1 ({tname} theme). [WCAG 1.4.3]",
-                        r.selector)
+                        r.selector, fix=_contrast_fix(fg, bg, need))
     # contrast: this skill's token pairs, when the page uses them
     for tname, vars_ in themes.items():
         for fgk, bgk, need in (("--text", "--bg", 4.5), ("--text-muted", "--bg", 4.5), ("--text-muted", "--bg-subtle", 4.5),
@@ -424,7 +432,8 @@ def check(html, base_dir=None):
                     checked_pairs += 1
                     ratio = c.ratio(fg, bg)
                     if ratio < need:
-                        rep.add("error", "a11y-contrast", f"{fgk} on {bgk} is {ratio:.2f}:1, below {need}:1 ({tname} theme). [WCAG 1.4.3/1.4.11]", ":root")
+                        rep.add("error", "a11y-contrast", f"{fgk} on {bgk} is {ratio:.2f}:1, below {need}:1 ({tname} theme). [WCAG 1.4.3/1.4.11]",
+                                ":root", fix=_contrast_fix(fg, bg, need, fgk))
     if checked_pairs == 0:
         rep.add("warning", "a11y-contrast", "Couldn't find text/background pairs to measure; check contrast with contrast.py or tokens.py --report.")
 
@@ -632,9 +641,11 @@ def check(html, base_dir=None):
     low = visible.lower()
     buzz = sorted({w for w in BUZZWORDS if re.search(r"\b" + re.escape(w) + r"\b", low)})
     if len(buzz) >= 3:
-        rep.add("warning", "slop-buzzwords", f"Buzzwords: {', '.join(buzz)}. Say what the product does, for whom, with a specific result.")
+        rep.add("warning", "slop-buzzwords", f"Buzzwords: {', '.join(buzz)}. Say what the product does, for whom, with a specific result.",
+                fix=fx.suggestion("slop-buzzwords", words=buzz))
     elif buzz:
-        rep.add("warning", "slop-buzzwords", f"Buzzword(s): {', '.join(buzz)}. Replace with a concrete claim.")
+        rep.add("warning", "slop-buzzwords", f"Buzzword(s): {', '.join(buzz)}. Replace with a concrete claim.",
+                fix=fx.suggestion("slop-buzzwords", words=buzz))
     unsourced = []
     # App screens show the user's own data (KPIs, tables); only marketing claims need a source.
     for n in ([] if is_app else doc.iter()):
@@ -662,7 +673,8 @@ def check(html, base_dir=None):
     for h in doc.find_all("h2", "h3"):
         t = re.sub(r"[^\w\s]", "", h.text().lower()).strip()
         if t in GENERIC_HEADINGS:
-            rep.add("warning", "slop-generic-heading", f'Generic section title "{h.text()}"; state the benefit instead.', h.describe())
+            rep.add("warning", "slop-generic-heading", f'Generic section title "{h.text()}"; state the benefit instead.', h.describe(),
+                    fix=fx.suggestion("slop-generic-heading", heading=t))
     for n in doc.iter():
         src = n.attrs.get("src", "") + " " + n.attrs.get("poster", "")
         if any(host in src for host in STOCK_HOSTS):
@@ -670,6 +682,34 @@ def check(html, base_dir=None):
 
     return {"ok": not rep.errors, "errors": rep.errors, "warnings": rep.warnings,
             "sections": ids, "summary": _summary(rep)}
+
+
+def _contrast_fix(fg, bg, need, token=None):
+    """Suggest a text colour with the same hue that passes, and a background alternative."""
+    target = need + 0.1  # a little headroom so rounding never lands under the line
+    fg_fix = c.adjust_to(c.to_hex(fg), c.to_hex(c.composite(bg, c.NAMED["white"]) if bg[3] < 1 else bg), target)
+    name = f"Set {token} to {fg_fix}" if token else f"Change the text colour to {fg_fix}"
+    out = f"{name} (same hue, {c.ratio(fg_fix, bg):.2f}:1)"
+    # Offer a background change only for coloured fills (buttons, badges), where moving the fill is the usual fix.
+    if colorsys.rgb_to_hls(*(v / 255 for v in bg[:3]))[2] > 0.3:
+        out += f", or the fill to {c.adjust_to(c.to_hex(bg), c.to_hex(fg), target)}"
+    return out + "."
+
+
+def hero_image_srcs(html):
+    """srcs of images inside the hero (or the first content section), which must load eagerly."""
+    b = Builder()
+    b.feed(html)
+    sections = _sections(b.root)
+    hero = next((n for sid, n in sections if sid == "hero"), None) or \
+        next((n for sid, n in sections if sid not in NON_CONTENT), None)
+    return [i.attrs.get("src", "") for i in hero.find_all("img")] if hero is not None else []
+
+
+def fix_page(html, base_dir=None):
+    """Apply the safe automatic fixes; returns (fixed_html, changes, result_after)."""
+    fixed, changes = fx.apply(html, base_dir, hero_image_srcs(html))
+    return fixed, changes, check(fixed, base_dir)
 
 
 def _sections(doc):
@@ -714,6 +754,10 @@ def to_text(res):
                 lines.append(f"  {CATEGORY[cat]}")
                 for i in group:
                     lines.append(f"    [{i['rule']}] {i['message']}" + (f"  — {i['where']}" if i["where"] else ""))
+                    if i.get("fix"):
+                        tag = " (--fix can do this)" if i.get("autofix") else ""
+                        lines.extend("        " + ("fix: " if k == 0 else "     ") + part
+                                     for k, part in enumerate((i["fix"] + tag).splitlines()))
     lines.append(f"\n{'OK' if res['ok'] else 'NOT OK'}: {len(res['errors'])} error(s), {len(res['warnings'])} warning(s)")
     return "\n".join(lines) + "\n"
 
@@ -723,6 +767,9 @@ def main(argv=None):
     p.add_argument("html", nargs="?")
     p.add_argument("--json", action="store_true")
     p.add_argument("--rules", action="store_true", help="list the rule families")
+    p.add_argument("--fix", action="store_true", help="apply safe automatic fixes and write <name>.fixed.html")
+    p.add_argument("--in-place", action="store_true", help="with --fix: overwrite the input file instead")
+    p.add_argument("--out", help="with --fix: write the fixed page here")
     a = p.parse_args(argv)
     if a.rules or not a.html:
         print(__doc__.split("Errors must")[0].split("then reports:")[1].rstrip())
@@ -732,6 +779,21 @@ def main(argv=None):
     except OSError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    if a.fix:
+        fixed, changes, res = fix_page(html, base)
+        src = Path(a.html)
+        dest = src if a.in_place else Path(a.out) if a.out else src.with_name(src.stem + ".fixed" + src.suffix)
+        if changes:
+            dest.write_text(fixed, encoding="utf-8")
+        if a.json:
+            print(json.dumps({"written": str(dest) if changes else None, "changes": changes, "after": res},
+                             indent=2, ensure_ascii=False))
+        else:
+            print(f"Applied {len(changes)} fix(es)" + (f", wrote {dest}" if changes else "; nothing to change") + ".")
+            for ch in changes:
+                print(f"  [{ch['rule']}] {ch['change']}")
+            print("\nRemaining findings (need a person):\n" + to_text(res), end="")
+        return 0 if res["ok"] else 1
     res = check(html, base)
     print(json.dumps(res, indent=2, ensure_ascii=False) if a.json else to_text(res), end="")
     return 0 if res["ok"] else 1

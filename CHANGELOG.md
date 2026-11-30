@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (2026-11-30)
+
+- Every checker finding now carries a `fix`: the exact change to make. Contrast failures get a passing colour with the same hue (and a fill alternative for coloured buttons), unlabelled fields get a label built from their placeholder, buzzwords get a per-word rewrite hint, and generic headings get a benefit-led pattern. Findings also say whether they're `autofix`able.
+- `check_page.py --fix` applies the safe automatic fixes and writes `<name>.fixed.html` (or `--in-place` / `--out`): doctype, lang, charset, viewport; lazy-loading below the fold and an eager, high-priority hero image; image width and height read from local PNG, GIF, JPEG and WebP files; Google Fonts `display=swap`; `defer` on blocking scripts; `muted playsinline` on autoplay video; autocomplete on personal fields; `100vh` to `100dvh`; `color-scheme` for dark themes; a reduced-motion block. It never touches content, colours, alt text or layout, and running it twice changes nothing.
+- New MCP tool `fix_page`; `check_page` findings include `fix` and `autofix`.
+
 ## 0.2.0 (2026-11-28)
 
 - New example pages: a SaaS pricing page (billing toggle, plan cards, comparison table) and an API dashboard in the developer style (dark by default, light theme, KPI cards, charts, data table with density toggle). Examples now cover the homepage, pricing and app-dashboard blueprints in two style directions.

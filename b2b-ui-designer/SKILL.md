@@ -39,10 +39,10 @@ Ask at most 5 questions per turn, using `templates/design-brief.md`. If answers 
 6. **Build** in the format asked for: one HTML file (default), or React + Tailwind. Follow `references/cards.md` for card anatomy and states, `references/motion.md` for timings, and `references/copy.md` for headline and CTA wording. Mark sections with `data-section` and the primary CTA with `data-cta="primary"` so the checker can read the page.
    Follow `references/modern-web.md` throughout: semantic HTML, Core Web Vitals (sized and correctly loaded images, at most 2 font families), and modern CSS (`clamp()`, container queries, `:focus-visible`, `dvh`, logical properties).
 7. **Remove AI slop.** Walk `references/ai-slop.md` against the page: generic gradients, gradient text, default framework colours, emoji icons, identical icon-card grids, buzzwords, unsourced stats, fake testimonials, generic section titles. Replace each with the specific alternative listed there.
-8. **Check** with `scripts/check_page.py page.html` (or the MCP tool `check_page`). It reports accessibility, modern-web, motion, B2B conversion and AI-slop findings. Fix every error. Review every warning and either fix it or tell the user why it stays.
+8. **Check** with `scripts/check_page.py page.html` (or the MCP tool `check_page`). It reports accessibility, modern-web, motion, B2B conversion and AI-slop findings, each with a `fix`: the exact change to make (for contrast, a passing colour with the same hue). First run `check_page.py page.html --fix` (MCP: `fix_page`) to apply the safe automatic fixes, which never touch content, colours or layout. Then apply the remaining fixes by hand. Fix every error. Review every warning and either fix it or tell the user why it stays.
 9. **Present** the page plan, the tokens, the page, and the checker result. List every placeholder (logos, quotes, numbers, screenshots) the client must replace.
 
-**Auditing an existing page:** run steps 1 and 8, open the page in a browser if you can, and report in this order: accessibility errors, modern-web and performance issues, AI-slop patterns, B2B conversion issues (blueprint gaps, CTA, proof), then style suggestions. Each finding states where it is, why it matters, and the fix.
+**Auditing an existing page:** run steps 1 and 8, open the page in a browser if you can, and report in this order: accessibility errors, modern-web and performance issues, AI-slop patterns, B2B conversion issues (blueprint gaps, CTA, proof), then style suggestions. Each finding states where it is, why it matters, and the fix; use the checker's `fix` text as the starting point and say which ones `--fix` can apply automatically.
 
 ## Page modules
 
@@ -92,7 +92,8 @@ Shared references for every page: `components.md`, `cards.md`, `styles.md`, `mot
 
 | Script | What it does |
 |---|---|
-| `scripts/check_page.py page.html [--json]` | Accessibility, modern-web, motion, B2B conversion and AI-slop checks on an HTML page with inline or linked local CSS |
+| `scripts/check_page.py page.html [--json]` | Accessibility, modern-web, motion, B2B conversion and AI-slop checks on an HTML page with inline or linked local CSS; every finding has a fix |
+| `scripts/check_page.py page.html --fix [--in-place \| --out path]` | Applies the safe automatic fixes (writes `page.fixed.html` by default), then shows what still needs a person |
 | `scripts/tokens.py <direction> [--accent #hex] [--format css\|json\|tailwind]` | Design tokens for a style direction, with a contrast report |
 | `scripts/blueprint.py <page> [--motion sales-led\|self-serve\|hybrid\|service]` | Section order with a default component and evidence for each |
 | `scripts/contrast.py <fg> <bg>` | Contrast ratio and WCAG pass levels |

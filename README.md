@@ -42,11 +42,12 @@ Every rule carries a source tag (`b2b-ui-designer/references/sources.md`). The r
 | `b2b-ui-designer/references/pages/` | One module per page type: homepage, pricing, product-feature, solution, security-trust, demo-request, industrial, app-screens |
 | `b2b-ui-designer/references/` | Components, cards, styles, motion, accessibility, modern web, AI slop, copy, inspiration, sources |
 | `b2b-ui-designer/templates/` | Design brief and intake questions; blueprint data |
-| `b2b-ui-designer/scripts/check_page.py` | The page checker |
+| `b2b-ui-designer/scripts/check_page.py` | The page checker: every finding comes with the exact fix; `--fix` applies the safe ones |
+| `b2b-ui-designer/scripts/fixes.py` | Fix suggestions for every rule and the safe automatic fixes |
 | `b2b-ui-designer/scripts/tokens.py` | Design tokens for 5 style directions, contrast-safe for any brand accent |
 | `b2b-ui-designer/scripts/blueprint.py` | Section order per page type and sales motion |
 | `b2b-ui-designer/scripts/contrast.py` | WCAG contrast ratios |
-| `b2b-ui-designer/scripts/mcp_server.py` | MCP server: the tools above, references as resources, `design_page` and `audit_page` prompts |
+| `b2b-ui-designer/scripts/mcp_server.py` | MCP server: the tools above plus `fix_page`, references as resources, `design_page` and `audit_page` prompts |
 | `b2b-ui-designer/examples/` | Pages built by the skill that pass the checker with no errors or warnings: a SaaS homepage and pricing page (modern-saas) and an API dashboard (developer, dark with a light theme) |
 | `b2b-ui-research/` | Research notes: archive survey, live-site measurements, design-system rules |
 | `tests/` | Unit tests run by CI |
@@ -77,6 +78,7 @@ It works best with a reference-archive MCP (such as Inspo) connected too: the sk
 python3 b2b-ui-designer/scripts/blueprint.py homepage --motion sales-led --enterprise
 python3 b2b-ui-designer/scripts/tokens.py fintech-trust --accent "#0f766e" --report
 python3 b2b-ui-designer/scripts/check_page.py my-page.html
+python3 b2b-ui-designer/scripts/check_page.py my-page.html --fix   # writes my-page.fixed.html
 ```
 
 ## License

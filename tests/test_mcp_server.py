@@ -78,6 +78,15 @@ class Tools(unittest.TestCase):
         self.assertFalse(bad["structuredContent"]["ok"])
         self.assertTrue(tool("check_page", {})["isError"])
 
+    def test_fix_page(self):
+        html = (ROOT / "tests" / "fixtures" / "sloppy.html").read_text()
+        r = tool("fix_page", {"html": html})
+        self.assertFalse(r["isError"])
+        self.assertTrue(r["content"][0]["text"].startswith("<!doctype html>"))
+        self.assertTrue(r["structuredContent"]["changes"])
+        self.assertTrue(all("fix" in f for f in r["structuredContent"]["after"]["errors"]))
+        self.assertTrue(tool("fix_page", {})["isError"])
+
     def test_design_tokens(self):
         r = tool("design_tokens", {"direction": "developer", "accent": "#22d3ee", "format": "css"})
         self.assertFalse(r["isError"])
