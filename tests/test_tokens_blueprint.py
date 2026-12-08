@@ -70,6 +70,27 @@ class Tokens(unittest.TestCase):
         self.assertEqual(tk.main(["nope"]), 2)
 
 
+class VerifiedValues(unittest.TestCase):
+    """Values checked against the design systems' own sources on 2026-12-08 (references/sources.md)."""
+
+    def test_motion_tokens_match_carbon(self):
+        m = tk.MOTION
+        self.assertEqual(m["ease-out"], "cubic-bezier(0, 0, 0.38, 0.9)")        # Carbon entrance, productive
+        self.assertEqual(m["ease-in"], "cubic-bezier(0.2, 0, 1, 0.9)")          # Carbon exit, productive
+        self.assertEqual(m["ease-standard"], "cubic-bezier(0.2, 0, 0.38, 0.9)")  # Carbon standard, productive
+
+    def test_spacing_contains_carbon_scale(self):
+        carbon = [2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96, 160]
+        self.assertTrue(set(carbon) <= set(tk.SPACE))
+        self.assertEqual(sorted(set(tk.SPACE) - set(carbon) - {0}), [128])
+
+    def test_no_unverified_values_left(self):
+        for p in sorted((SKILL / "references").rglob("*.md")):
+            text = p.read_text().replace("Values tagged **[verify]** have not yet been checked", "")
+            with self.subTest(p.name):
+                self.assertNotIn("[verify]", text)
+
+
 class Blueprints(unittest.TestCase):
     def test_every_page_builds_for_every_motion(self):
         for page in bp.pages():

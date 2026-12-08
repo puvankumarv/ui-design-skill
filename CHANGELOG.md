@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 (2026-12-08)
+
+- Verified every design-system number against the systems' own published sources (design tokens and styles in their public repositories) and removed all [verify] tags. A new *Verified values* table in `references/sources.md` lists each value, the result and the exact source file.
+- Confirmed: Carbon motion durations and all six easing curves, the spacing scale, data-table row heights (now listed in full: 24 / 32 / 40 / 48 default / 64px), opt-in zebra striping, and `body-01` at 14/20px; Material 3 duration ranges and emphasized easing.
+- Corrected: Salesforce Lightning body text is 13px (`font-size-3`), not 14px. `pages/app-screens.md` now gives Carbon's 14/20 (and 14/18 compact) as the default and SLDS 13px as the denser option.
+- Added: Carbon's expressive entrance and exit curves in `motion.md`, Material 3's extra-long durations, and a note that `tokens.py`'s 128px spacing step isn't in Carbon.
+- Tests pin the motion tokens to Carbon's curves, check the spacing scale, and fail if an unverified value is left in the references.
+
 ## 0.3.0 (2026-11-30)
 
 - Every checker finding now carries a `fix`: the exact change to make. Contrast failures get a passing colour with the same hue (and a fill alternative for coloured buttons), unlabelled fields get a label built from their placeholder, buzzwords get a per-word rewrite hint, and generic headings get a benefit-led pattern. Findings also say whether they're `autofix`able.

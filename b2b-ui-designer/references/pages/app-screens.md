@@ -2,14 +2,14 @@
 
 **Master decision:** density, and the one question the screen answers.
 
-App UI isn't in the reference archive, so these rules come from public design systems: `[CARBON]` IBM Carbon, `[POLARIS]` Shopify Polaris, `[ATLAS]` Atlassian, `[SLDS]` Salesforce Lightning, plus `[NNG]`. Values tagged **[verify]** should be checked against the current docs.
+App UI isn't in the reference archive, so these rules come from public design systems: `[CARBON]` IBM Carbon, `[POLARIS]` Shopify Polaris, `[ATLAS]` Atlassian, `[SLDS]` Salesforce Lightning, plus `[NNG]`. Numeric values were verified against the source on 2026-12-08; see `../sources.md`.
 
 ## Shell
 
 - Left sidebar nav (collapsible to icons) for 5+ areas; top bar for search (⌘K), notifications, account, workspace switcher.
 - Page header: breadcrumb (if nested) → title → primary action on the right.
 - Content max width only for reading pages (settings, docs). Tables and dashboards use full width.
-- App body type 14px, line-height 20px. `[CARBON]` `[SLDS]` **[verify]**
+- App body type 14px with a 20px line height (Carbon `body-01`); 14/18 for dense rows and controls (Carbon `body-compact-01`). `[CARBON]` Salesforce Lightning runs denser at 13px (`font-size-3`, `.slds-text-body_regular`), a fair choice for very data-heavy enterprise screens. `[SLDS]`
 - Motion: the fast ("productive") end of every range in `motion.md`.
 
 ## Dashboard
@@ -29,7 +29,7 @@ Chart titles state the insight ("Signups up 18% since pricing change"), axes car
 
 | Rule | Source |
 |---|---|
-| Density toggle: compact / default / comfortable. Carbon row heights 32 / 48 / 64px (also 24 and 40) | `[CARBON]` **[verify]** |
+| Density toggle: compact / default / comfortable. Carbon row heights: xs 24, sm 32, md 40, lg 48 (default), xl 64px | `[CARBON]` |
 | Numbers right-aligned, text left-aligned, headers aligned with their data | `[CARBON]` `[NNG]` |
 | Sticky header row; sticky first column when the table scrolls sideways | `[CARBON]` `[POLARIS]` |
 | Toolbar: search, filters, column settings, export | `[CARBON]` |

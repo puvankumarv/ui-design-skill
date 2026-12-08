@@ -87,12 +87,12 @@ SHADOWS = {
              "0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 32px rgb(0 0 0 / 0.5)"),
     "none": ("none", "none", "none"),
 }
-SPACE = [0, 2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96, 128, 160]  # px; Carbon-like 8px scale [CARBON]
+SPACE = [0, 2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96, 128, 160]  # px; Carbon's spacing scale plus 128 [CARBON]
 TYPE = {  # fluid sizes: (min px, max px)
     "xs": (12, 12), "sm": (14, 14), "base": (16, 17), "lg": (18, 20), "xl": (20, 24),
     "2xl": (24, 30), "3xl": (30, 40), "4xl": (36, 52), "5xl": (44, 68),
 }
-MOTION = {
+MOTION = {  # ease-out / ease-in / ease-standard are Carbon's productive entrance / exit / standard [CARBON]
     "dur-instant": "100ms", "dur-fast": "150ms", "dur-base": "220ms", "dur-slow": "400ms", "dur-reveal": "600ms",
     "ease-out": "cubic-bezier(0, 0, 0.38, 0.9)", "ease-in": "cubic-bezier(0.2, 0, 1, 0.9)",
     "ease-standard": "cubic-bezier(0.2, 0, 0.38, 0.9)", "ease-expressive": "cubic-bezier(0.16, 1, 0.3, 1)",

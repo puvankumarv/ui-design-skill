@@ -1,6 +1,6 @@
 # Rules from design systems, standards and UX research
 
-This file fills the archive's biggest gap: **app UI** (dashboards, tables, forms, settings). It also adds hard accessibility thresholds. Each rule carries a source tag. Values marked **[verify]** come from memory of the published docs and must be checked against the live source before the skill ships.
+This file fills the archive's biggest gap: **app UI** (dashboards, tables, forms, settings). It also adds hard accessibility thresholds. Each rule carries a source tag. Values first recorded from memory were checked against each system's source on 2026-12-08: all confirmed except the Salesforce Lightning body size (13px, corrected in the skill).
 
 Source tags: `WCAG` (W3C WCAG 2.2) · `CARBON` (IBM Carbon) · `POLARIS` (Shopify Polaris) · `ATLAS` (Atlassian Design System) · `SLDS` (Salesforce Lightning) · `M3` (Material Design 3) · `NNG` (Nielsen Norman Group) · `BAY` (Baymard Institute) · `GOVUK` (GOV.UK Design System)
 
@@ -25,7 +25,7 @@ Source tags: `WCAG` (W3C WCAG 2.2) · `CARBON` (IBM Carbon) · `POLARIS` (Shopif
 ## 2. Spacing and grid
 
 - Base unit **8px** with a 4px half-step for tight UI. `CARBON` `ATLAS` `POLARIS` (Polaris uses a 4px base).
-- Carbon spacing scale: 2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96, 160 px. `CARBON` **[verify]**
+- Carbon spacing scale: 2, 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96, 160 px. `CARBON` (verified)
 - Marketing sections: 80–160px vertical padding on desktop, 48–80px on mobile. (Archive measurement, `site_survey.md`.)
 - Content max-width 1200–1280px; text column 60–75 characters. `BAY` `NNG`
 - 12-column grid on desktop, 4 columns on mobile. `CARBON` `M3`
@@ -42,7 +42,7 @@ Source tags: `WCAG` (W3C WCAG 2.2) · `CARBON` (IBM Carbon) · `POLARIS` (Shopif
 
 | Rule | Detail | Source |
 |---|---|---|
-| Row density options | Carbon row heights: 24 (xs), 32 (sm), 40 (md), 48 (lg, default), 64 (xl) px | `CARBON` **[verify]** |
+| Row density options | Carbon row heights: 24 (xs), 32 (sm), 40 (md), 48 (lg, default), 64 (xl) px | `CARBON` (verified) |
 | Offer a density toggle | Compact for power users, comfortable for occasional ones | `CARBON` `ATLAS` |
 | Align numbers right, text left | Headers align with their data | `CARBON` `NNG` |
 | Sticky header row on long tables | | `CARBON` `POLARIS` |
@@ -50,7 +50,7 @@ Source tags: `WCAG` (W3C WCAG 2.2) · `CARBON` (IBM Carbon) · `POLARIS` (Shopif
 | Filters above the table; show active filters as removable chips | | `POLARIS` `NNG` |
 | Pagination or "load more" with total count | | `CARBON` |
 | Empty, loading (skeleton) and error states for every table | | `POLARIS` `ATLAS` |
-| No zebra striping by default; use row hover | Stripes add noise in dense tables | `CARBON` (uses optional zebra) **[verify]** |
+| No zebra striping by default; use row hover | Stripes add noise in dense tables | `CARBON` (zebra is an opt-in modifier; verified) |
 
 ## 5. Forms (demo requests, signup, settings)
 
@@ -76,8 +76,8 @@ Source tags: `WCAG` (W3C WCAG 2.2) · `CARBON` (IBM Carbon) · `POLARIS` (Shopif
 
 | System | Durations | Easing |
 |---|---|---|
-| Carbon | fast-01 70ms, fast-02 110ms, moderate-01 150ms, moderate-02 240ms, slow-01 400ms, slow-02 700ms | Productive standard `cubic-bezier(0.2, 0, 0.38, 0.9)`; expressive standard `cubic-bezier(0.4, 0.14, 0.3, 1)` **[verify]** |
-| Material 3 | Short 50–200ms, medium 250–400ms, long 450–600ms | Emphasized `cubic-bezier(0.2, 0, 0, 1)` **[verify]** |
+| Carbon | fast-01 70ms, fast-02 110ms, moderate-01 150ms, moderate-02 240ms, slow-01 400ms, slow-02 700ms | Productive standard `cubic-bezier(0.2, 0, 0.38, 0.9)`; expressive standard `cubic-bezier(0.4, 0.14, 0.3, 1)` (verified) |
+| Material 3 | Short 50–200ms, medium 250–400ms, long 450–600ms, extra-long 700–1000ms | Emphasized `cubic-bezier(0.2, 0, 0, 1)` (same as standard) (verified) |
 
 Carbon's split maps directly to B2B: **productive** motion (fast, subtle) inside the app; **expressive** motion (slower, more noticeable) for marketing moments and key transitions.
 

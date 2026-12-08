@@ -26,7 +26,7 @@ Tokens from `tokens.py`:
 --ease-expressive: cubic-bezier(0.16, 1, 0.3, 1);
 ```
 
-The first three curves follow Carbon's productive set **[verify]**. `--ease-expressive` is the strong ease-out Stripe uses for reveals.
+The first three curves are Carbon's productive easings, exactly: entrance (`--ease-out`), exit (`--ease-in`) and standard (`--ease-standard`). Carbon's expressive set is standard `cubic-bezier(0.4, 0.14, 0.3, 1)`, entrance `cubic-bezier(0, 0, 0.3, 1)`, exit `cubic-bezier(0.4, 0.14, 1, 1)`. `--ease-expressive` is not Carbon's: it's the stronger ease-out Stripe uses for reveals. `[CARBON]`, verified against the source on 2026-12-08.
 
 ## Productive vs expressive
 

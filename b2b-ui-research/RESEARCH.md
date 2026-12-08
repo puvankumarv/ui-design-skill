@@ -6,7 +6,7 @@ Research for a Claude skill + MCP server that designs B2B websites and product U
 
 1. **Reference archive (Inspo MCP):** 29 B2B homepages (SaaS, fintech, developer tools), 4 pricing pages and 10 pricing components. Each comes with a breakdown of its first screen: layout, type, colour and signature detail. Also indexed 68 reference component archetypes that have React + Tailwind source.
 2. **Live sites (built-in browser):** 8 B2B homepages (Stripe, Linear, Ramp, HubSpot, Datadog, Salesforce, Rippling, Flexport) and Linear's pricing page. A script recorded the full section order, CTA labels, transition durations and animations.
-3. **Design systems and research:** WCAG 2.2, IBM Carbon, Shopify Polaris, Atlassian, Salesforce Lightning, Material 3, NN/g, Baymard, GOV.UK. Some numbers are marked [verify] to check against the live docs.
+3. **Design systems and research:** WCAG 2.2, IBM Carbon, Shopify Polaris, Atlassian, Salesforce Lightning, Material 3, NN/g, Baymard, GOV.UK. Every design-system number was verified against its source on 2026-12-08 (see `../b2b-ui-designer/references/sources.md`); one was corrected (Salesforce Lightning body text is 13px, not 14px).
 
 ## Files
 
