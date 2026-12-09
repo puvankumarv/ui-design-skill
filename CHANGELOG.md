@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 (2026-12-09)
+
+- Audit a live page by URL: `check_page.py https://…` fetches the page (following redirects), resolves `<base href>`, and checks it together with its linked stylesheets and one level of `@import`. Font-service CSS is skipped. Responses are capped in size (3 MB page, 1.5 MB per stylesheet, 20 stylesheets) and time, only http and https are allowed, and requests carry a generic User-Agent.
+- New `net-*` findings: `net-stylesheet` when a stylesheet couldn't be loaded (so its rules weren't checked), and `net-js-rendered` when the served HTML is nearly empty because JavaScript builds the page, so a clean result isn't mistaken for a pass.
+- `--fix` works on URLs too, writing the fixed copy to `--out`.
+- MCP: `check_page` and `fix_page` accept `url` as an alternative to `html`; the `audit_page` prompt uses it.
+- New `fetch.py`; 9 new tests run against a local HTTP server, so CI never needs the internet.
+- TLS works on Pythons with an empty certificate store (the python.org macOS installer): the fetcher falls back to certifi or the system CA bundle, never disables verification, and explains how to fix it if no bundle is found.
+- Fewer false positives, found by auditing live sites (gov.uk went from 14 errors to 2): contrast skips disabled controls (exempt under WCAG 1.4.3), decorative icon parts, and text coloured exactly like its background; target size only looks at the element a selector styles, not its ancestors, pseudo-elements or inner icon parts.
+
 ## 0.4.0 (2026-12-08)
 
 - Verified every design-system number against the systems' own published sources (design tokens and styles in their public repositories) and removed all [verify] tags. A new *Verified values* table in `references/sources.md` lists each value, the result and the exact source file.

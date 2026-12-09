@@ -31,9 +31,10 @@ sys.path.insert(0, str(HERE))
 import blueprint as bp  # noqa: E402
 import check_page as cp  # noqa: E402
 import contrast as ct  # noqa: E402
+import fetch as net  # noqa: E402
 import tokens as tk  # noqa: E402
 
-VERSION = "0.4.0"  # kept equal to .claude-plugin/plugin.json by the tests
+VERSION = "0.5.0"  # kept equal to .claude-plugin/plugin.json by the tests
 MODERN = ["2026-07-28"]
 LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 META_VERSION = "io.modelcontextprotocol/protocolVersion"
@@ -80,7 +81,7 @@ TOOLS = [
         "name": "check_page",
         "title": "Check a B2B page",
         "description": (
-            "Check an HTML page (with its <style> blocks and style attributes) for WCAG 2.2 AA problems "
+            "Check an HTML page (given as html, or fetched from a url with its linked stylesheets) for WCAG 2.2 AA problems "
             "(contrast, labels, names, alt text, focus, target size), semantic HTML, Core Web Vitals hygiene "
             "(image sizing and loading, fonts, blocking scripts), modern CSS, motion (reduced motion, pause "
             "controls, timing), B2B structure and conversion (sections, primary CTA, proof before the ask, "
@@ -91,7 +92,9 @@ TOOLS = [
             "data-cta=\"primary\" for the structure rules."
         ),
         "inputSchema": {"type": "object", "properties": {
-            "html": {"type": "string", "description": "The full HTML document."}}, "required": ["html"]},
+            "html": {"type": "string", "description": "The full HTML document. Give this or url."},
+            "url": {"type": "string", "description": "An http(s) page to fetch and check with its linked stylesheets, "
+                                                    "instead of html. Pages rendered by JavaScript are flagged."}}},
         "outputSchema": {"type": "object", "properties": {
             "ok": {"type": "boolean"}, "errors": FINDINGS, "warnings": FINDINGS,
             "sections": {"type": "array", "items": {"type": "string"}}, "summary": {"type": "object"}},
@@ -109,7 +112,9 @@ TOOLS = [
             "and a fresh check of what still needs a person (alt text, copy, colours, proof, structure)."
         ),
         "inputSchema": {"type": "object", "properties": {
-            "html": {"type": "string", "description": "The full HTML document."}}, "required": ["html"]},
+            "html": {"type": "string", "description": "The full HTML document. Give this or url."},
+            "url": {"type": "string", "description": "An http(s) page to fetch and check with its linked stylesheets, "
+                                                    "instead of html. Pages rendered by JavaScript are flagged."}}},
         "outputSchema": {"type": "object", "properties": {
             "changes": {"type": "array", "items": {"type": "object", "properties": {
                 "rule": {"type": "string"}, "change": {"type": "string"}}}},
@@ -271,18 +276,32 @@ def _str(args, key, required=True):
 
 # ---------------------------------------------------------------- tools
 
-def check_page(args):
+def _page(args):
+    """(html, base_url) from either html or url; exactly one must be given."""
+    has_html, has_url = args.get("html") is not None, args.get("url") is not None
+    if has_html == has_url:
+        raise ToolError("give either html or url")
+    if has_url:
+        url = _str(args, "url")
+        try:
+            final, html = net.page(url)
+        except net.FetchError as e:
+            raise ToolError(str(e))
+        return html, final
     html = _str(args, "html")
     if len(html) > MAX_HTML:
         raise ToolError(f"html is larger than {MAX_HTML} characters")
-    return structured(cp.check(html))
+    return html, None
+
+
+def check_page(args):
+    html, base_url = _page(args)
+    return structured(cp.check(html, base_url=base_url))
 
 
 def fix_page(args):
-    html = _str(args, "html")
-    if len(html) > MAX_HTML:
-        raise ToolError(f"html is larger than {MAX_HTML} characters")
-    fixed, changes, after = cp.fix_page(html)
+    html, base_url = _page(args)
+    fixed, changes, after = cp.fix_page(html, base_url=base_url)
     summary = f"Applied {len(changes)} safe fix(es). " + (
         "No errors left." if after["ok"] else f"{len(after['errors'])} error(s) and {len(after['warnings'])} warning(s) still need a person.")
     return {"content": [{"type": "text", "text": fixed}, {"type": "text", "text": summary}],
@@ -415,10 +434,12 @@ def prompts_get(params, modern):
         page = str(args.get("page", "")).strip()
         if not page:
             raise RpcError(-32602, "audit_page needs page (a URL or HTML)")
-        how = ("Open the URL in a browser, record the section order, CTAs, proof and motion, and get the HTML if you can."
-               if page.startswith(("http://", "https://")) else "The HTML is below.")
+        how = ("Run check_page with the url (it fetches the page and its stylesheets). Also open it in a browser to record "
+               "the section order, CTAs, proof and motion; if check_page says the page is rendered by JavaScript, "
+               "check the rendered HTML from the browser instead."
+               if page.startswith(("http://", "https://")) else "The HTML is below; run check_page on it.")
         msgs = [{"role": "user", "content": {"type": "text", "text": (
-            "Audit this B2B page. " + how + " Run check_page on the HTML and use each finding's fix. Report, in this order: accessibility "
+            "Audit this B2B page. " + how + " Use each finding's fix. Report, in this order: accessibility "
             "errors, modern-web and performance issues, AI-slop patterns, B2B structure and conversion issues "
             "(compare with page_blueprint for the page type), then style suggestions. For each finding say where it "
             "is, why it matters and the fix. End with the three changes that would help most.\n\n" + page)}},

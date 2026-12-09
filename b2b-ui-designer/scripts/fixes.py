@@ -97,6 +97,9 @@ FIX = {
     "slop-vague-proof": 'Name customers ("Used by finance teams at [Customer], [Customer]") or remove the line.',
     "slop-lorem": "Write the real copy, or mark the gap clearly: \"[Headline: outcome for the buyer]\".",
     "slop-generic-heading": "State the benefit in the title.",
+    "net-stylesheet": "Check the stylesheet URL loads publicly (no login, no blocking), or save the page with its CSS and check the file.",
+    "net-js-rendered": "Check the rendered page instead: in a browser, save the DOM (DevTools → Elements → copy outerHTML) "
+                       "to a file and run check_page on it, or check the built HTML your framework outputs.",
     "slop-placeholder-media": "Use a real product screenshot, customer or facility photo, or a labelled placeholder box describing the shot.",
 }
 

@@ -3,6 +3,7 @@
 
 Usage:
   python3 check_page.py page.html [--json] [--rules]
+  python3 check_page.py https://example.com/pricing [--json]   (fetches the page and its stylesheets)
 
 Reads the HTML, its <style> blocks, style="" attributes and linked local stylesheets, then reports:
   a11y-*    WCAG 2.2 AA: contrast, labels, names, alt text, focus, target size
@@ -22,11 +23,13 @@ import colorsys
 import json
 import re
 import sys
+import urllib.parse
 from html.parser import HTMLParser
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import contrast as c  # noqa: E402
+import fetch as net  # noqa: E402
 import fixes as fx  # noqa: E402
 
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
@@ -54,6 +57,15 @@ FAKE_PEOPLE = re.compile(r"\b(John|Jane) (Doe|Smith)\b|\b[A-Z][a-z]+ [A-Z]\.,? (
 VAGUE_PROOF = re.compile(r"trusted by (?:thousands|millions|hundreds|leading|top|the world's)|thousands of (?:companies|teams|businesses|customers)", re.I)
 PRICE_UNIT = re.compile(r"per (?:user|seat|month|year|member|editor)|/\s?(?:mo|month|yr|year|user|seat)\b|billed (?:monthly|annually|yearly)", re.I)
 INPUT_EXEMPT = {"hidden", "submit", "button", "reset", "image"}
+DISABLED = re.compile(r":disabled|\[disabled|aria-disabled\s*=\s*[\"']?true|\.(?:is-)?disabled\b", re.I)
+DECORATIVE = re.compile(r"icon|chevron|arrow|caret|spinner|-inner\b|__inner\b", re.I)
+PSEUDO_EL = re.compile(r"::|:before|:after")
+
+
+def _target(selector):
+    """The last compound selector: the element a rule actually styles (".nav .btn:hover" -> ".btn:hover")."""
+    parts = re.split(r"\s*[>+~]\s*|\s+", selector.strip())
+    return parts[-1] if parts else selector
 
 
 # ---------------------------------------------------------------- tiny DOM
@@ -276,18 +288,34 @@ def load(path):
     return path.read_text(encoding="utf-8", errors="replace"), path.parent
 
 
-def check(html, base_dir=None):
+def check(html, base_dir=None, base_url=None, fetch_css=None):
+    """Check a page. base_dir resolves local stylesheets; base_url (with fetch_css) resolves and fetches
+    remote ones, as for a page downloaded with check_url."""
     b = Builder()
     b.feed(html)
     doc = b.root
     rep = Report()
+    fetched, failed = [], []
 
     # ---- gather CSS
     css_parts = ["".join(ch for ch in n.children if isinstance(ch, str)) for n in doc.find_all("style")]
     links = [n for n in doc.find_all("link") if "stylesheet" in (n.attrs.get("rel") or "").lower()]
+    if base_url:
+        base_tag = next((n.attrs.get("href") for n in doc.find_all("base") if n.attrs.get("href")), None)
+        page_base = urllib.parse.urljoin(base_url, base_tag) if base_tag else base_url
+        fetch_css = fetch_css or net.stylesheet_fetcher()
     for ln in links:
         href = ln.attrs.get("href", "")
-        if base_dir and href and not re.match(r"^[a-z]+:|^//", href):
+        if base_url and href:
+            target = urllib.parse.urljoin(page_base, href)
+            if any(h in target for h in net.SKIP_CSS_HOSTS) or len(fetched) >= net.MAX_STYLESHEETS:
+                continue
+            try:
+                css_parts.append(fetch_css(target))
+                fetched.append(target)
+            except net.FetchError as e:
+                failed.append(str(e))
+        elif base_dir and href and not re.match(r"^[a-z]+:|^//", href):
             p = (Path(base_dir) / href.split("?")[0]).resolve()
             if p.is_file():
                 css_parts.append(p.read_text(encoding="utf-8", errors="replace"))
@@ -405,6 +433,9 @@ def check(html, base_dir=None):
     for r in rules:
         if "print" in r.media or "color" not in r.decls:
             continue
+        # Inactive controls are exempt from 1.4.3; decorative icon parts aren't text.
+        if DISABLED.search(r.selector) or DECORATIVE.search(_target(r.selector)):
+            continue
         bgv = r.decls.get("background-color") or r.decls.get("background")
         if not bgv:
             continue
@@ -413,7 +444,9 @@ def check(html, base_dir=None):
                 continue
             fg, bg = color_of(resolve(r.decls["color"], vars_)), color_of(resolve(bgv, vars_))
             # A fully transparent background shows whatever is behind it, which one rule can't tell us.
-            if not fg or not bg or bg[3] == 0:
+            # Text coloured exactly like its background is hidden on purpose (icons drawn with borders,
+            # visually hidden text), not text meant to be read; transparent text likewise.
+            if not fg or not bg or bg[3] == 0 or fg[3] == 0 or c.to_hex(fg) == c.to_hex(bg):
                 continue
             checked_pairs += 1
             ratio = c.ratio(fg, bg)
@@ -445,8 +478,10 @@ def check(html, base_dir=None):
 
     # target size
     for r in rules:
-        sel = r.selector.lower()
-        if re.search(r"(^|[\s>+~])button|\.btn|button\b|\[type=.?submit|\.button|\.cta", sel):
+        sel = _target(r.selector.lower())  # only the element the selector targets, not its ancestors
+        if PSEUDO_EL.search(sel) or DECORATIVE.search(sel):
+            continue
+        if re.search(r"^button|\.btn|button\b|\[type=.?submit|\.button|\.cta", sel):
             for prop in ("min-height", "height"):
                 v = _px(resolve(r.decls.get(prop), themes["default"]))
                 if v is not None and 0 < v < 24:
@@ -680,8 +715,28 @@ def check(html, base_dir=None):
         if any(host in src for host in STOCK_HOSTS):
             rep.add("warning", "slop-placeholder-media", "Stock or placeholder media host; use real product UI, customers or facilities.", n.describe())
 
-    return {"ok": not rep.errors, "errors": rep.errors, "warnings": rep.warnings,
-            "sections": ids, "summary": _summary(rep)}
+    # ================================================================ net-* (pages fetched from a URL)
+    if base_url:
+        for reason in failed:
+            rep.add("warning", "net-stylesheet", f"Couldn't load a stylesheet, so its rules weren't checked: {reason}")
+        scripts = [s for s in doc.find_all("script") if s.attrs.get("src") or "".join(ch for ch in s.children if isinstance(ch, str)).strip()]
+        if len(doc.text()) < 300 and scripts:
+            rep.add("warning", "net-js-rendered",
+                    f"The served HTML has almost no text ({len(doc.text())} characters) and {len(scripts)} script(s): the page "
+                    "is probably rendered by JavaScript, so most of it wasn't checked.")
+
+    result = {"ok": not rep.errors, "errors": rep.errors, "warnings": rep.warnings,
+              "sections": ids, "summary": _summary(rep)}
+    if base_url:
+        result["url"] = base_url
+        result["stylesheets"] = {"fetched": fetched, "failed": failed}
+    return result
+
+
+def check_url(url, fetch_css=None):
+    """Fetch a page (following redirects) and check it with its linked stylesheets. Returns (html, result)."""
+    final, html = net.page(url)
+    return html, check(html, base_url=final, fetch_css=fetch_css)
 
 
 def _contrast_fix(fg, bg, need, token=None):
@@ -706,10 +761,10 @@ def hero_image_srcs(html):
     return [i.attrs.get("src", "") for i in hero.find_all("img")] if hero is not None else []
 
 
-def fix_page(html, base_dir=None):
+def fix_page(html, base_dir=None, base_url=None, fetch_css=None):
     """Apply the safe automatic fixes; returns (fixed_html, changes, result_after)."""
     fixed, changes = fx.apply(html, base_dir, hero_image_srcs(html))
-    return fixed, changes, check(fixed, base_dir)
+    return fixed, changes, check(fixed, base_dir, base_url, fetch_css)
 
 
 def _sections(doc):
@@ -735,12 +790,16 @@ def _summary(rep):
     return out
 
 
-CATEGORY = {"a11y": "Accessibility", "html": "Semantic HTML", "perf": "Performance", "css": "Modern CSS",
+CATEGORY = {"net": "Fetching", "a11y": "Accessibility", "html": "Semantic HTML", "perf": "Performance", "css": "Modern CSS",
             "motion": "Motion", "b2b": "B2B structure and conversion", "slop": "AI slop"}
 
 
 def to_text(res):
     lines = []
+    if res.get("url"):
+        ss = res.get("stylesheets", {})
+        lines.append(f"Checked {res['url']} with {len(ss.get('fetched', []))} stylesheet(s)"
+                     + (f", {len(ss['failed'])} unreachable" if ss.get("failed") else ""))
     if res["sections"]:
         lines.append("Sections: " + " → ".join(res["sections"]))
     for level in ("errors", "warnings"):
@@ -774,15 +833,23 @@ def main(argv=None):
     if a.rules or not a.html:
         print(__doc__.split("Errors must")[0].split("then reports:")[1].rstrip())
         return 0
+    remote = net.is_url(a.html)
+    if remote and a.fix and not a.out:
+        print("error: --fix on a URL needs --out <file> for the fixed copy", file=sys.stderr)
+        return 2
     try:
-        html, base = load(a.html)
-    except OSError as e:
+        if remote:
+            final, html = net.page(a.html)
+            base, base_url = None, final
+        else:
+            (html, base), base_url = load(a.html), None
+    except (OSError, net.FetchError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     if a.fix:
-        fixed, changes, res = fix_page(html, base)
-        src = Path(a.html)
-        dest = src if a.in_place else Path(a.out) if a.out else src.with_name(src.stem + ".fixed" + src.suffix)
+        fixed, changes, res = fix_page(html, base, base_url)
+        src = Path(a.out) if remote else Path(a.html)
+        dest = src if (a.in_place and not remote) else Path(a.out) if a.out else src.with_name(src.stem + ".fixed" + src.suffix)
         if changes:
             dest.write_text(fixed, encoding="utf-8")
         if a.json:
@@ -794,7 +861,7 @@ def main(argv=None):
                 print(f"  [{ch['rule']}] {ch['change']}")
             print("\nRemaining findings (need a person):\n" + to_text(res), end="")
         return 0 if res["ok"] else 1
-    res = check(html, base)
+    res = check(html, base, base_url)
     print(json.dumps(res, indent=2, ensure_ascii=False) if a.json else to_text(res), end="")
     return 0 if res["ok"] else 1
 

@@ -82,6 +82,23 @@ class Rules(unittest.TestCase):
         css = ":root{--bg:#0a0a0b;--text:#ededef} .ghost{color:var(--text);background:transparent}"
         self.assertNotIn("a11y-contrast", rules(cp.check(page(css=css)), "errors"))
 
+    def test_contrast_skips_disabled_hidden_and_icons(self):
+        for css in (".btn:disabled{color:#bbb;background-color:#fff}",
+                    ".btn[aria-disabled=true]{color:#bbb;background-color:#fff}",
+                    ".toggle:hover .nav__chevron{color:#1d70b8;background-color:#1d70b8}",
+                    ".sr{color:#fff;background-color:#fff}",
+                    ".menu .menu__icon{color:#ccc;background-color:#fff}"):
+            with self.subTest(css):
+                self.assertNotIn("a11y-contrast", rules(cp.check(page(css=css)), "errors"))
+        self.assertIn("a11y-contrast", rules(cp.check(page(css=".btn{color:#bbb;background-color:#fff}")), "errors"))
+
+    def test_target_size_only_checks_the_targeted_element(self):
+        for css in (".menu-button::after{height:3px}", ".toggle-button .toggle-button-inner::before{height:8px}",
+                    ".search-toggle-button-icon{height:20px}", ".btn .label{height:10px}"):
+            with self.subTest(css):
+                self.assertNotIn("a11y-target", rules(cp.check(page(css=css))))
+        self.assertIn("a11y-target", rules(cp.check(page(css=".nav .btn{height:20px}"))))
+
     def test_large_text_uses_3_to_1(self):
         css = ".x{color:#888;background-color:#fff;font-size:32px}"  # 3.54:1
         self.assertNotIn("a11y-contrast", rules(cp.check(page(css=css)), "errors"))

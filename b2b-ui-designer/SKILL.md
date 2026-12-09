@@ -14,7 +14,7 @@ The patterns come from studying 29 B2B homepages and 14 pricing pages and compon
 | Input | What to extract |
 |---|---|
 | A brief (text or voice) | Product, buyer, sales motion, page type, brand, competitors, what is wrong today |
-| An existing URL | Open it in a browser. Record section order, CTAs, proof, type, colours, motion. Audit it with the checker if you can get the HTML |
+| An existing URL | Run `scripts/check_page.py <url>` (MCP: `check_page` with `url`): it fetches the page and its stylesheets and checks them. Also open it in a browser to record section order, CTAs, proof and motion. If the checker says the page is rendered by JavaScript, save the rendered HTML from the browser and check that file |
 | Screenshots | Layout, hierarchy, palette, density. Note what you can't measure (contrast is approximate from pixels) |
 | HTML / CSS / React | Run `scripts/check_page.py` directly |
 | A brand guide | Colours, fonts, logo rules. These override the style direction's defaults |
@@ -93,6 +93,7 @@ Shared references for every page: `components.md`, `cards.md`, `styles.md`, `mot
 | Script | What it does |
 |---|---|
 | `scripts/check_page.py page.html [--json]` | Accessibility, modern-web, motion, B2B conversion and AI-slop checks on an HTML page with inline or linked local CSS; every finding has a fix |
+| `scripts/check_page.py https://… [--json]` | The same checks on a live page, fetched with its linked and `@import`ed stylesheets (redirects followed, size and time capped) |
 | `scripts/check_page.py page.html --fix [--in-place \| --out path]` | Applies the safe automatic fixes (writes `page.fixed.html` by default), then shows what still needs a person |
 | `scripts/tokens.py <direction> [--accent #hex] [--format css\|json\|tailwind]` | Design tokens for a style direction, with a contrast report |
 | `scripts/blueprint.py <page> [--motion sales-led\|self-serve\|hybrid\|service]` | Section order with a default component and evidence for each |

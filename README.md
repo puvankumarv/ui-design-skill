@@ -43,6 +43,7 @@ Every rule carries a source tag (`b2b-ui-designer/references/sources.md`). The r
 | `b2b-ui-designer/references/` | Components, cards, styles, motion, accessibility, modern web, AI slop, copy, inspiration, sources |
 | `b2b-ui-designer/templates/` | Design brief and intake questions; blueprint data |
 | `b2b-ui-designer/scripts/check_page.py` | The page checker: every finding comes with the exact fix; `--fix` applies the safe ones |
+| `b2b-ui-designer/scripts/fetch.py` | Fetches a live page and its stylesheets for URL audits (standard library, capped size and time) |
 | `b2b-ui-designer/scripts/fixes.py` | Fix suggestions for every rule and the safe automatic fixes |
 | `b2b-ui-designer/scripts/tokens.py` | Design tokens for 5 style directions, contrast-safe for any brand accent |
 | `b2b-ui-designer/scripts/blueprint.py` | Section order per page type and sales motion |
@@ -79,6 +80,7 @@ python3 b2b-ui-designer/scripts/blueprint.py homepage --motion sales-led --enter
 python3 b2b-ui-designer/scripts/tokens.py fintech-trust --accent "#0f766e" --report
 python3 b2b-ui-designer/scripts/check_page.py my-page.html
 python3 b2b-ui-designer/scripts/check_page.py my-page.html --fix   # writes my-page.fixed.html
+python3 b2b-ui-designer/scripts/check_page.py https://example.com/pricing   # fetches the page and its CSS
 ```
 
 ## License
